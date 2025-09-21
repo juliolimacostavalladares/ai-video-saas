@@ -1,0 +1,19 @@
+[phases.setup]
+nixPkgs = ["nodejs", "npm", "python3", "make", "gcc", "cairo", "jpeg", "pango", "musl", "giflib", "pixman", "pangomm", "libjpeg-turbo", "freetype", "ffmpeg"]
+
+[phases.install]
+cmds = [
+  "npm ci --only=production",
+  "npx prisma generate"
+]
+
+[phases.build]
+cmds = [
+  "npm run build"
+]
+
+[start]
+cmd = "npm run start:prod"
+
+[processes]
+web = "npm run start:prod"

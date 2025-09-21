@@ -1,0 +1,50 @@
+FROM node:18-alpine AS base
+
+# Install FFmpeg and other dependencies
+RUN apk add --no-cache \
+    ffmpeg \
+    libc6-compat \
+    python3 \
+    make \
+    g++
+
+# Install dependencies only when needed
+FROM base AS deps
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+RUN npm ci
+
+# Build worker
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+
+# Generate Prisma client
+RUN npx prisma generate
+
+# Build worker
+RUN npm run build:worker
+
+# Production image
+FROM base AS runner
+WORKDIR /app
+
+ENV NODE_ENV production
+
+RUN addgroup --system --gid 1001 worker
+RUN adduser --system --uid 1001 worker
+
+# Copy built worker
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/src/video ./src/video
+COPY --from=builder /app/package.json ./package.json
+
+# Create temp directory for renders
+RUN mkdir -p /tmp && chown worker:worker /tmp
+
+USER worker
+
+CMD ["node", "dist/worker/index.js"]
